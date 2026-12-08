@@ -1147,3 +1147,13 @@ footer {
    }   
 
 }
+
+/* Demo banner (shown when DEMO_MODE=1) */
+.demo-banner{
+   background:#f59f27;
+   color:#000;
+   text-align:center;
+   padding:1rem 1.5rem;
+   font-size:1.4rem;
+   line-height:1.5;
+}
