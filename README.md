@@ -6,137 +6,120 @@
 ![HTML5](https://img.shields.io/badge/HTML5-E34F26?style=for-the-badge&logo=html5&logoColor=white)
 ![CSS3](https://img.shields.io/badge/CSS3-1572B6?style=for-the-badge&logo=css3&logoColor=white)
 ![JavaScript](https://img.shields.io/badge/JavaScript-ES6-F7DF1E?style=for-the-badge&logo=javascript&logoColor=black)
+![Stripe](https://img.shields.io/badge/Stripe-Test%20Mode-635BFF?style=for-the-badge&logo=stripe&logoColor=white)
+
 ![License](https://img.shields.io/badge/License-MIT-success?style=for-the-badge)
+
+**Live demo:** [papas-pizzeria.infy.click](https://papas-pizzeria.infy.click)
+(test payments only: use card `4242 4242 4242 4242`, any future date, any 3 digits, and made-up details)
 
 ---
 
 ## 📖 Overview
 
-Papa's Pizzeria is a Dockerized full-stack restaurant ordering and management web application built with PHP, MySQL, JavaScript, HTML, and CSS. The system enables customers to browse menu items, place online orders, manage their profiles, and communicate with the restaurant, while providing administrators with dedicated tools for product management, order processing, and user administration.
+Papa's Pizzeria is a full-stack restaurant ordering and management web application built with PHP, MySQL, JavaScript, HTML and CSS. Customers can browse the menu, order online and pay by card (Stripe test mode) or cash on delivery. Administrators manage products, orders, customers and messages from a separate dashboard.
 
-The project demonstrates practical software engineering principles including modular application design, database-driven development, session-based authentication, responsive web interfaces, and containerized deployment.
-
----
-
-## ✨ Key Features
-
-### Customer Module
-
-- User registration and authentication
-- Secure login and logout
-- Browse menu by category
-- Product search
-- Shopping cart management
-- Online checkout
-- Order history
-- Profile management
-- Contact form
-
-### Administrator Module
-
-- Secure administrator login
-- Dashboard overview
-- Product management
-- Customer account management
-- Order management
-- Message management
-- Profile management
+It was built as a university project (Web Programming, University of Messina) and later improved for security and deployment.
 
 ---
 
-## 🛠️ Technology Stack
+## ✨ Features
+
+### Customers
+- Registration, login and logout
+- Menu by category, product search and quick view
+- Shopping cart
+- Checkout with **Cash on Delivery** or **card payment through Stripe Checkout** (test mode)
+- Order history with payment status
+- Profile management and contact form
+
+### Administrators
+- Secure admin login and dashboard
+- Product, order, customer and message management
+- Mark orders as pending or completed
+
+---
+
+## 🔒 Security improvements
+
+- Passwords are stored with PHP's `password_hash()`. Accounts that still have an old SHA-1 hash are upgraded automatically when they log in.
+- Prices, totals and customer details are always read from the database, never from the browser, so they cannot be tampered with.
+- Card payments use Stripe's hosted page: card numbers never touch this server. A payment is marked as paid only after the site confirms it with Stripe.
+- Customers can only change their own cart.
+- Database passwords and the Stripe key are read from environment variables (or an ignored `config.php`), never stored in the code.
+- Only Stripe **test** keys are accepted.
+
+---
+
+## 🛠️ Technology stack
 
 | Category | Technologies |
-|-----------|--------------|
-| Backend | PHP |
+|---|---|
+| Backend | PHP 8, PDO |
 | Frontend | HTML5, CSS3, JavaScript |
-| Database | MySQL |
-| Database Access | PDO |
-| Deployment | Docker, Docker Compose |
-| Database Administration | phpMyAdmin |
+| Database | MySQL 8 |
+| Payments | Stripe Checkout (test mode) |
+| Deployment | Docker, Docker Compose, XAMPP |
 
 ---
 
-## 🏗️ Project Architecture
-
-The application follows a modular architecture that separates customer-facing functionality from administrative operations. Shared functionality such as database connectivity, headers, footers, authentication, and reusable components are organized independently to improve maintainability and reduce code duplication.
-
----
-
-## 📁 Project Structure
+## 📁 Project structure
 
 ```text
-admin/            Administrative dashboard
-components/       Shared PHP components
-css/              Stylesheets
-js/               Client-side scripts
+admin/            Administrator pages
+components/       Shared PHP (database, passwords, Stripe, headers)
+css/  js/         Styles and scripts
 images/           Static assets
 uploaded_img/     Product images
+migrations/       SQL changes for older databases
 
-home.php
-menu.php
-cart.php
-checkout.php
-orders.php
-login.php
-register.php
-profile.php
-contact.php
-about.php
-
-docker-compose.yml
-init.sql
+home.php  menu.php  cart.php  checkout.php  checkout_success.php
+orders.php  login.php  register.php  profile.php  contact.php  about.php
+init.sql          Database schema
+demo_data.sql     Optional starter menu
+Dockerfile  docker-compose.yml  .env.example  config.example.php
 ```
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Run it locally
 
-### Clone the repository
-
+### Option A: Docker
 ```bash
 git clone https://github.com/vidhyaharini0/Papas-Pizzeria.git
 cd Papas-Pizzeria
+cp .env.example .env        # then edit .env and choose passwords
+docker compose up --build
 ```
+Open http://localhost:8000. phpMyAdmin (local only) is at http://localhost:8080.
 
-### Start Docker
+### Option B: XAMPP
+1. Start Apache in XAMPP and run MySQL (for example the Docker database from `docker-compose.yml`).
+2. Import `init.sql` (and optionally `demo_data.sql`) into a database called `papas_pizzeria`.
+3. Put the project in `htdocs` and open it in the browser.
 
-```bash
-docker compose up -d
-```
+### Card payments (optional)
+Create a free Stripe account, stay in **test mode**, and copy the secret key (`sk_test_...`). Set it as `STRIPE_SECRET_KEY` (environment variable, or in `config.php`). Never commit it. Without a key, only Cash on Delivery is shown.
 
-The application will automatically initialize the MySQL database using the provided SQL script.
-
----
-
-## 🗄️ Database Initialization
-
-The project includes an SQL initialization script (`init.sql`) containing the complete database schema required to run the application. Docker automatically imports this script during the first startup.
+### Upgrading an older database
+Run `migrations/001_stripe_and_passwords.sql` once.
 
 ---
 
-## ⭐ Project Highlights
+## ⚠️ Honest notes
 
-- Full-stack web application development
-- Modular PHP architecture
-- Session-based authentication
-- CRUD operations for products, users, and orders
-- MySQL database integration using PDO
-- Dockerized development environment
-- Responsive user interface
-- Separation of customer and administrator workflows
+- This is a learning and portfolio project, not a production shop.
+- Payment confirmation happens when the customer returns to the site. A production version would also add a Stripe webhook.
+- The demo takes no real orders and no real money.
 
 ---
 
-## 🔮 Future Enhancements
+## 🔮 Future enhancements
 
-- Password hashing using PHP's `password_hash()`
-- Online payment gateway integration
-- Order tracking
-- Email notifications
+- Stripe webhook for payment confirmation
+- Order tracking and email notifications
 - Inventory management
-- REST API support
-- Role-based authorization enhancements
+- Role-based authorization improvements
 
 ---
 
@@ -144,8 +127,6 @@ The project includes an SQL initialization script (`init.sql`) containing the co
 
 Developed as part of the **Web Programming** course at the **University of Messina**.
 
----
-
 ## 📄 License
 
-This project is licensed under the MIT License.
+MIT License.
