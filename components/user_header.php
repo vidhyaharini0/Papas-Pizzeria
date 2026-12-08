@@ -11,6 +11,8 @@ if(isset($message)){
 }
 ?>
 
+<?php include __DIR__ . '/demo_banner.php'; ?>
+
 <header class="header">
 
    <section class="flex">

@@ -4,29 +4,33 @@ if(isset($_POST['add_to_cart'])){
 
    if($user_id == ''){
       header('location:login.php');
+      exit;
    }else{
 
-      $pid = $_POST['pid'];
-      $pid = filter_var($pid, FILTER_SANITIZE_STRING);
-      $name = $_POST['name'];
-      $name = filter_var($name, FILTER_SANITIZE_STRING);
-      $price = $_POST['price'];
-      $price = filter_var($price, FILTER_SANITIZE_STRING);
-      $image = $_POST['image'];
-      $image = filter_var($image, FILTER_SANITIZE_STRING);
-      $qty = $_POST['qty'];
-      $qty = filter_var($qty, FILTER_SANITIZE_STRING);
+      // Only the product id and quantity are taken from the form.
+      // Name, price and image always come from the products table.
+      $pid = (int)$_POST['pid'];
+      $qty = (int)$_POST['qty'];
+      if($qty < 1){ $qty = 1; }
+      if($qty > 99){ $qty = 99; }
 
-      $check_cart_numbers = $conn->prepare("SELECT * FROM `cart` WHERE name = ? AND user_id = ?");
-      $check_cart_numbers->execute([$name, $user_id]);
+      $select_product = $conn->prepare("SELECT * FROM `products` WHERE id = ?");
+      $select_product->execute([$pid]);
+      $product = $select_product->fetch(PDO::FETCH_ASSOC);
 
-      if($check_cart_numbers->rowCount() > 0){
-         $message[] = 'Already added to Cart!';
+      if(!$product){
+         $message[] = 'Product not found!';
       }else{
-         $insert_cart = $conn->prepare("INSERT INTO `cart`(user_id, pid, name, price, quantity, image) VALUES(?,?,?,?,?,?)");
-         $insert_cart->execute([$user_id, $pid, $name, $price, $qty, $image]);
-         $message[] = 'Added to Cart!';
-         
+         $check_cart_numbers = $conn->prepare("SELECT * FROM `cart` WHERE pid = ? AND user_id = ?");
+         $check_cart_numbers->execute([$pid, $user_id]);
+
+         if($check_cart_numbers->rowCount() > 0){
+            $message[] = 'Already added to Cart!';
+         }else{
+            $insert_cart = $conn->prepare("INSERT INTO `cart`(user_id, pid, name, price, quantity, image) VALUES(?,?,?,?,?,?)");
+            $insert_cart->execute([$user_id, $pid, $product['name'], $product['price'], $qty, $product['image']]);
+            $message[] = 'Added to Cart!';
+         }
       }
 
    }
