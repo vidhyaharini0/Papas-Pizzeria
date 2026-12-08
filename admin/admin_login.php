@@ -2,10 +2,6 @@
 include '../components/connect.php';
 session_start();
 
-// Debug output
-error_reporting(E_ALL);
-ini_set('display_errors', 1);
-
 if(isset($_POST['submit'])){
    $name = $_POST['name'] ?? '';
    $pass = $_POST['pass'] ?? '';
@@ -17,10 +13,13 @@ if(isset($_POST['submit'])){
       if($select_admin->rowCount() > 0){
          $admin = $select_admin->fetch(PDO::FETCH_ASSOC);
          
-         // Verify password (support both SHA1 and bcrypt during transition)
-         if(password_verify($pass, $admin['password']) || 
-            sha1($pass) === $admin['password']){
-            
+         // Accepts modern hashes and old SHA-1 ones (upgraded automatically on login)
+         if(pw_verify($pass, $admin['password'])){
+            if(pw_needs_upgrade($admin['password'])){
+               $upgrade = $conn->prepare("UPDATE `admin` SET password = ? WHERE id = ?");
+               $upgrade->execute([pw_hash($pass), $admin['id']]);
+            }
+            session_regenerate_id(true);
             $_SESSION['admin_id'] = $admin['id'];
             header('location:dashboard.php');
             exit();

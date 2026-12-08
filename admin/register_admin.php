@@ -7,10 +7,9 @@ if(!isset($_SESSION['admin_id'])){
    exit();
 }
 
-// Debug: Check if form is submitted
+$admin_id = $_SESSION['admin_id'];
+
 if(isset($_POST['submit'])){
-   echo "<pre>Form submitted! POST data: "; print_r($_POST); echo "</pre>";
-   
    $name = $_POST['name'] ?? '';
    $pass = $_POST['pass'] ?? '';
    $cpass = $_POST['cpass'] ?? '';
@@ -36,7 +35,7 @@ if(isset($_POST['submit'])){
          if($insert_admin->execute([$name, $hashed_password])){
             $message[] = 'New Admin registered successfully!';
          } else {
-            $message[] = 'Registration failed! Error: '. implode(' ', $conn->errorInfo());
+            $message[] = 'Registration failed. Please try again.';
          }
       }
    }
