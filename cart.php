@@ -11,8 +11,8 @@ if(isset($_SESSION['user_id'])){
 
 if(isset($_POST['delete'])){
    $cart_id = $_POST['cart_id'];
-   $delete_cart_item = $conn->prepare("DELETE FROM `cart` WHERE id = ?");
-   $delete_cart_item->execute([$cart_id]);
+   $delete_cart_item = $conn->prepare("DELETE FROM `cart` WHERE id = ? AND user_id = ?");
+   $delete_cart_item->execute([$cart_id, $user_id]);
    $message[] = 'Cart Item deleted!';
 }
 
@@ -26,9 +26,9 @@ if(isset($_POST['delete_all'])){
 if(isset($_POST['update_qty'])){
    $cart_id = $_POST['cart_id'];
    $qty = $_POST['qty'];
-   $qty = filter_var($qty, FILTER_SANITIZE_STRING);
-   $update_qty = $conn->prepare("UPDATE `cart` SET quantity = ? WHERE id = ?");
-   $update_qty->execute([$qty, $cart_id]);
+   $qty = max(1, min(99, (int)$qty));
+   $update_qty = $conn->prepare("UPDATE `cart` SET quantity = ? WHERE id = ? AND user_id = ?");
+   $update_qty->execute([$qty, $cart_id, $user_id]);
    $message[] = 'Cart quantity updated!';
 }
 $grand_total = 0;
@@ -74,13 +74,13 @@ $grand_total = 0;
          <input type="hidden" name="cart_id" value="<?= $fetch_cart['id']; ?>">
          <button type="submit" class="fas fa-times" name="delete" onclick="return confirm('Delete this Item?');"></button>
          <img src="uploaded_img/<?= $fetch_cart['image']; ?>" alt="">
-         <div class="name" style="color:var(--black);"><?= $fetch_cart['name']; ?></div>
+         <div class="name" style="color:var(--white);"><?= $fetch_cart['name']; ?></div>
          <div class="flex">
-            <div class="price" style="color:var(--black);"><span style="color:var(--brown);">€</span><?= $fetch_cart['price']; ?></div>
+            <div class="price" style="color:var(--white);"><span style="color:var(--brown);">€</span><?= $fetch_cart['price']; ?></div>
             <input type="number" name="qty" class="qty" style="color: var(--black); background-color: var(--white); border: .2rem solid var(--brown);" min="1" max="99" value="<?= $fetch_cart['quantity']; ?>" maxlength="2">
             <button type="submit" class="fas fa-check" name="update_qty" style="color: var(--black);"></button>
          </div>
-         <div class="sub-total" style="color: var(--black);"> Sub Total : <span>€<?= $sub_total = ($fetch_cart['price'] * $fetch_cart['quantity']); ?>/-</span> </div>
+         <div class="sub-total" style="color: var(--white);"> Sub Total : <span>€<?= $sub_total = ($fetch_cart['price'] * $fetch_cart['quantity']); ?>/-</span> </div>
       </form>
       <?php
                $grand_total += $sub_total;

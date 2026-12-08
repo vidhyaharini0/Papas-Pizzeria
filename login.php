@@ -14,16 +14,21 @@ if(isset($_POST['submit'])){
 
    $email = $_POST['email'];
    $email = filter_var($email, FILTER_SANITIZE_STRING);
-   $pass = sha1($_POST['pass']);
-   $pass = filter_var($pass, FILTER_SANITIZE_STRING);
+   $pass = $_POST['pass'];
 
-   $select_user = $conn->prepare("SELECT * FROM `users` WHERE email = ? AND password = ?");
-   $select_user->execute([$email, $pass]);
+   $select_user = $conn->prepare("SELECT * FROM `users` WHERE email = ?");
+   $select_user->execute([$email]);
    $row = $select_user->fetch(PDO::FETCH_ASSOC);
 
-   if($select_user->rowCount() > 0){
+   if($row && pw_verify($pass, $row['password'])){
+      if(pw_needs_upgrade($row['password'])){
+         $upgrade = $conn->prepare("UPDATE `users` SET password = ? WHERE id = ?");
+         $upgrade->execute([pw_hash($pass), $row['id']]);
+      }
+      session_regenerate_id(true);
       $_SESSION['user_id'] = $row['id'];
       header('location:home.php');
+      exit;
    }else{
       $message[] = 'Incorrect Username or Password!';
    }

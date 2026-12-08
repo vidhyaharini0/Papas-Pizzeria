@@ -1,6 +1,7 @@
 <?php
 
 include 'components/connect.php';
+include 'components/stripe.php';
 
 session_start();
 
@@ -9,45 +10,98 @@ if(isset($_SESSION['user_id'])){
 }else{
    $user_id = '';
    header('location:login.php');
+   exit;
 };
+
+// The customer left the Stripe page without paying: remove that unpaid order, keep the cart.
+if(isset($_GET['cancelled'])){
+   $cancelled_id = (int)$_GET['cancelled'];
+   $drop = $conn->prepare("DELETE FROM `orders` WHERE id = ? AND user_id = ? AND payment_status = 'pending' AND stripe_session_id IS NOT NULL");
+   $drop->execute([$cancelled_id, $user_id]);
+   $message[] = 'Payment cancelled. Your cart is still here.';
+}
+
+// Everything below is read from the database. Nothing about the customer, the items or the
+// total is taken from the form, so it cannot be changed from the browser.
+$select_profile = $conn->prepare("SELECT * FROM `users` WHERE id = ?");
+$select_profile->execute([$user_id]);
+$fetch_profile = $select_profile->fetch(PDO::FETCH_ASSOC);
+
+$select_cart = $conn->prepare("SELECT * FROM `cart` WHERE user_id = ?");
+$select_cart->execute([$user_id]);
+$cart_rows = $select_cart->fetchAll(PDO::FETCH_ASSOC);
+
+$grand_total = 0;
+$total_products = '';
+foreach($cart_rows as $row){
+   $total_products .= $row['name'].' ('.$row['price'].' x '.$row['quantity'].') - ';
+   $grand_total += ($row['price'] * $row['quantity']);
+}
 
 if(isset($_POST['submit'])){
 
-   $name = $_POST['name'];
-   $name = filter_var($name, FILTER_SANITIZE_STRING);
-   $number = $_POST['number'];
-   $number = filter_var($number, FILTER_SANITIZE_STRING);
-   $email = $_POST['email'];
-   $email = filter_var($email, FILTER_SANITIZE_STRING);
-   $method = $_POST['method'];
-   $method = filter_var($method, FILTER_SANITIZE_STRING);
-   $address = $_POST['address'];
-   $address = filter_var($address, FILTER_SANITIZE_STRING);
-   $total_products = $_POST['total_products'];
-   $total_price = $_POST['total_price'];
+   $method = $_POST['method'] ?? '';
+   $allowed_methods = ['cash on delivery'];
+   if(stripe_enabled()){ $allowed_methods[] = 'credit card'; }
 
-   $check_cart = $conn->prepare("SELECT * FROM `cart` WHERE user_id = ?");
-   $check_cart->execute([$user_id]);
+   if(count($cart_rows) == 0){
+      $message[] = 'Your Cart is Empty';
+   }elseif($fetch_profile['address'] == ''){
+      $message[] = 'Please add your Address!';
+   }elseif(!in_array($method, $allowed_methods, true)){
+      $message[] = 'Please choose a payment method!';
+   }else{
 
-   if($check_cart->rowCount() > 0){
+      $insert_order = $conn->prepare("INSERT INTO `orders`(user_id, name, number, email, method, address, total_products, total_price) VALUES(?,?,?,?,?,?,?,?)");
+      $insert_order->execute([$user_id, $fetch_profile['name'], $fetch_profile['number'], $fetch_profile['email'], $method, $fetch_profile['address'], $total_products, $grand_total]);
+      $order_id = (int)$conn->lastInsertId();
 
-      if($address == ''){
-         $message[] = 'Please add your Address!';
-      }else{
-         
-         $insert_order = $conn->prepare("INSERT INTO `orders`(user_id, name, number, email, method, address, total_products, total_price) VALUES(?,?,?,?,?,?,?,?)");
-         $insert_order->execute([$user_id, $name, $number, $email, $method, $address, $total_products, $total_price]);
+      if($method == 'cash on delivery'){
 
          $delete_cart = $conn->prepare("DELETE FROM `cart` WHERE user_id = ?");
          $delete_cart->execute([$user_id]);
-
          $message[] = 'Order placed successfully!';
-      }
-      
-   }else{
-      $message[] = 'Your Cart is Empty';
-   }
+         $cart_rows = [];
+         $grand_total = 0;
 
+      }else{
+
+         // Card payment: the customer pays on Stripe's own page. We never see card numbers.
+         $line_items = [];
+         foreach($cart_rows as $row){
+            $line_items[] = [
+               'quantity' => (int)$row['quantity'],
+               'price_data' => [
+                  'currency' => 'eur',
+                  'unit_amount' => (int)$row['price'] * 100,
+                  'product_data' => ['name' => $row['name']],
+               ],
+            ];
+         }
+         $base = app_base_url();
+         $session = stripe_request('POST', '/v1/checkout/sessions', [
+            'mode' => 'payment',
+            'line_items' => $line_items,
+            'customer_email' => $fetch_profile['email'],
+            'client_reference_id' => $order_id,
+            'success_url' => $base.'/checkout_success.php?order_id='.$order_id.'&session_id={CHECKOUT_SESSION_ID}',
+            'cancel_url' => $base.'/checkout.php?cancelled='.$order_id,
+         ]);
+
+         if(isset($session['id']) && isset($session['url'])){
+            $save = $conn->prepare("UPDATE `orders` SET stripe_session_id = ? WHERE id = ?");
+            $save->execute([$session['id'], $order_id]);
+            header('location:'.$session['url']);
+            exit;
+         }else{
+            $drop = $conn->prepare("DELETE FROM `orders` WHERE id = ?");
+            $drop->execute([$order_id]);
+            $reason = $session['error']['message'] ?? 'unknown reason';
+            error_log('Stripe checkout failed: ' . $reason);
+            $message[] = 'The payment page could not be opened: ' . htmlspecialchars($reason);
+         }
+      }
+   }
 }
 
 ?>
@@ -82,17 +136,10 @@ if(isset($_POST['submit'])){
    <div class="cart-items">
       <h3>Cart Items</h3>
       <?php
-         $grand_total = 0;
-         $cart_items[] = '';
-         $select_cart = $conn->prepare("SELECT * FROM `cart` WHERE user_id = ?");
-         $select_cart->execute([$user_id]);
-         if($select_cart->rowCount() > 0){
-            while($fetch_cart = $select_cart->fetch(PDO::FETCH_ASSOC)){
-               $cart_items[] = $fetch_cart['name'].' ('.$fetch_cart['price'].' x '. $fetch_cart['quantity'].') - ';
-               $total_products = implode($cart_items);
-               $grand_total += ($fetch_cart['price'] * $fetch_cart['quantity']);
+         if(count($cart_rows) > 0){
+            foreach($cart_rows as $fetch_cart){
       ?>
-      <p><span class="name"><?= $fetch_cart['name']; ?></span><span class="price">€<?= $fetch_cart['price']; ?> x <?= $fetch_cart['quantity']; ?></span></p>
+      <p><span class="name"><?= htmlspecialchars($fetch_cart['name']); ?></span><span class="price">€<?= $fetch_cart['price']; ?> x <?= $fetch_cart['quantity']; ?></span></p>
       <?php
             }
          }else{
@@ -102,13 +149,6 @@ if(isset($_POST['submit'])){
       <p class="grand-total"><span class="name" style="color: var(--black);">Grand Total :</span><span class="price">€<?= $grand_total; ?></span></p>
       <a href="cart.php" class="btn">View Cart</a>
    </div>
-
-   <input type="hidden" name="total_products" value="<?= $total_products; ?>">
-   <input type="hidden" name="total_price" value="<?= $grand_total; ?>" value="">
-   <input type="hidden" name="name" value="<?= $fetch_profile['name'] ?>">
-   <input type="hidden" name="number" value="<?= $fetch_profile['number'] ?>">
-   <input type="hidden" name="email" value="<?= $fetch_profile['email'] ?>">
-   <input type="hidden" name="address" value="<?= $fetch_profile['address'] ?>">
 
    <div class="user-info">
       <h3>Your Info</h3>
@@ -122,9 +162,9 @@ if(isset($_POST['submit'])){
       <select name="method" class="box" required>
          <option value="" disabled selected>Select Payment Method --</option>
          <option value="cash on delivery">Cash On Delivery</option>
-         <option value="credit card">Credit Card</option>
-         <option value="paytm">Paytm</option>
-         <option value="paypal">Paypal</option>
+         <?php if(stripe_enabled()){ ?>
+         <option value="credit card">Credit Card (secure payment by Stripe)</option>
+         <?php } ?>
       </select>
       <input type="submit" value="Place Order" class="btn <?php if($fetch_profile['address'] == ''){echo 'Disabled';} ?>" style="width:100%; background-color:var(--red); color:var(--white);" name="submit">
    </div>

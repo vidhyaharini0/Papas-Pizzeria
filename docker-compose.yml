@@ -1,18 +1,36 @@
-# Docker configuration for Papa's Pizzeria
-# Starts MySQL and phpMyAdmin automatically.
-
-version: '4.4'
+# Docker configuration for Papa's Pizzeria (local use).
+# Starts the website, MySQL and phpMyAdmin.
+#   1. Copy .env.example to .env and fill it in.
+#   2. Run:  docker compose up --build
+#   3. Open http://localhost:8000
+# phpMyAdmin (port 8080) is for your own computer only. Never put it on a public server.
 
 services:
+  web:
+    build: .
+    ports:
+      - "8000:80"
+    environment:
+      DB_HOST: db
+      DB_NAME: ${DB_NAME:-papas_pizzeria}
+      DB_USER: ${DB_USER:-papasuser}
+      DB_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      DEMO_MODE: ${DEMO_MODE:-0}
+      APP_URL: ${APP_URL:-}
+    depends_on:
+      - db
+    restart: always
+
   db:
     image: mysql:8.0
     container_name: db_papas_pizzeria
     platform: linux/amd64
     environment:
-      MYSQL_ROOT_PASSWORD: papaspizzeria1975
-      MYSQL_DATABASE: papas_pizzeria
-      MYSQL_USER: papasuser
-      MYSQL_PASSWORD: papas1975
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?set DB_ROOT_PASSWORD in .env}
+      MYSQL_DATABASE: ${DB_NAME:-papas_pizzeria}
+      MYSQL_USER: ${DB_USER:-papasuser}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
     ports:
       - "3306:3306"
     volumes:
@@ -29,7 +47,6 @@ services:
     environment:
       PMA_HOST: db
       PMA_PORT: 3306
-      PMA_ARBITRARY: 1
     restart: always
 
 volumes:

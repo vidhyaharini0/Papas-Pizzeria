@@ -57,33 +57,29 @@ if(isset($_POST['submit'])){
       $update_address->execute([$address, $user_id]);
    }
    
-   $empty_pass = 'da39a3ee5e6b4b0d3255bfef95601890afd80709';
    $select_prev_pass = $conn->prepare("SELECT password FROM `users` WHERE id = ?");
    $select_prev_pass->execute([$user_id]);
    $fetch_prev_pass = $select_prev_pass->fetch(PDO::FETCH_ASSOC);
    $prev_pass = $fetch_prev_pass['password'];
-   $old_pass = sha1($_POST['old_pass']);
-   $old_pass = filter_var($old_pass, FILTER_SANITIZE_STRING);
-   $new_pass = sha1($_POST['new_pass']);
-   $new_pass = filter_var($new_pass, FILTER_SANITIZE_STRING);
-   $confirm_pass = sha1($_POST['confirm_pass']);
-   $confirm_pass = filter_var($confirm_pass, FILTER_SANITIZE_STRING);
+   $old_pass = $_POST['old_pass'];
+   $new_pass = $_POST['new_pass'];
+   $confirm_pass = $_POST['confirm_pass'];
 
-   if($old_pass != $empty_pass){
-      if($old_pass != $prev_pass){
+   if($old_pass != ''){
+      if(!pw_verify($old_pass, $prev_pass)){
          $message[] = 'Old password not matched!';
       }elseif($new_pass != $confirm_pass){
          $message[] = 'Confirmed Password not matched!';
       }else{
-         if($new_pass != $empty_pass){
+         if($new_pass != ''){
             $update_pass = $conn->prepare("UPDATE `users` SET password = ? WHERE id = ?");
-            $update_pass->execute([$confirm_pass, $user_id]);
+            $update_pass->execute([pw_hash($new_pass), $user_id]);
             $message[] = 'Password updated successfully!';
          }else{
             $message[] = 'Please enter a new password!';
          }
       }
-   }  
+   }
 }
 
 ?>
