@@ -1,12 +1,13 @@
 <?php
+require_once __DIR__ . '/cfg.php';
 // Minimal Stripe Checkout helper (no Composer needed; uses PHP's cURL).
 // Set STRIPE_SECRET_KEY as an environment variable. TEST keys only (sk_test_...).
 // Live keys are refused unless you deliberately set STRIPE_ALLOW_LIVE=1.
 
 function stripe_key(){
-   $key = getenv('STRIPE_SECRET_KEY');
+   $key = cfg('STRIPE_SECRET_KEY');
    if(!$key){ return ''; }
-   if(strpos($key, 'sk_test_') !== 0 && getenv('STRIPE_ALLOW_LIVE') !== '1'){ return ''; }
+   if(strpos($key, 'sk_test_') !== 0 && cfg('STRIPE_ALLOW_LIVE') !== '1'){ return ''; }
    return $key;
 }
 
@@ -15,7 +16,7 @@ function stripe_enabled(){
 }
 
 function app_base_url(){
-   $url = getenv('APP_URL');
+   $url = cfg('APP_URL');
    if($url){ return rtrim($url, '/'); }
    $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
          || (($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '') === 'https');
@@ -27,7 +28,7 @@ function app_base_url(){
 
 // Returns the decoded JSON answer, or ['error' => ['message' => ...]] on failure.
 function stripe_request($method, $path, $params = []){
-   $base = getenv('STRIPE_API_BASE') ?: 'https://api.stripe.com';
+   $base = cfg('STRIPE_API_BASE') ?: 'https://api.stripe.com';
    $ch = curl_init($base . $path);
    curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
    curl_setopt($ch, CURLOPT_USERPWD, stripe_key() . ':');

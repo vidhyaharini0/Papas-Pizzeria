@@ -1,20 +1,17 @@
 <?php
 // Database connection.
-// On a server, set DB_HOST, DB_NAME, DB_USER and DB_PASSWORD as environment variables.
+// On a server, set DB_HOST, DB_NAME, DB_USER and DB_PASSWORD as environment variables,
+// or (on shared hosting) in config.php. See config.example.php.
 // If they are not set, the local development values below are used, so a local XAMPP or
 // docker-compose setup keeps working. Never use these defaults on a public site.
 
-// Shared hosting (no environment variables)? Copy config.example.php to config.php and fill it in.
-// config.php is listed in .gitignore, so your passwords never go to GitHub.
-if(file_exists(__DIR__ . '/../config.php')){
-   require __DIR__ . '/../config.php';
-}
+require_once __DIR__ . '/cfg.php';
 
-$db_host = getenv('DB_HOST') ?: 'localhost';
-$db_port = getenv('DB_PORT') ?: '3306';
-$db_name = getenv('DB_NAME') ?: 'papas_pizzeria';
-$user_name = getenv('DB_USER') ?: 'papasuser';
-$user_password = getenv('DB_PASSWORD') !== false ? getenv('DB_PASSWORD') : 'papas1975';
+$db_host = cfg('DB_HOST', 'localhost');
+$db_port = cfg('DB_PORT', '3306');
+$db_name = cfg('DB_NAME', 'papas_pizzeria');
+$user_name = cfg('DB_USER', 'papasuser');
+$user_password = cfg('DB_PASSWORD', 'papas1975');
 
 $conn = new PDO("mysql:host=$db_host;port=$db_port;dbname=$db_name;charset=utf8mb4", $user_name, $user_password);
 $conn->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
